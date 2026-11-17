@@ -1,4 +1,6 @@
-package com.aura.music
+﻿package com.aura.music
+
+import kotlinx.coroutines.launch
 
 import android.Manifest
 import android.content.Intent
@@ -191,7 +193,7 @@ fun AuraRootApp(
         var manualArtist by remember { mutableStateOf("") }
         AlertDialog(
             onDismissRequest = { viewModel.dismissSharedReelDialog() },
-            title = { Text("Share to AURA • Identify Reel Audio") },
+            title = { Text("Share to AURA â€¢ Identify Reel Audio") },
             text = {
                 Column {
                     Text(
