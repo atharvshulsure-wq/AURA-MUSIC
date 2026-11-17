@@ -1,0 +1,4 @@
+-keep class com.aura.music.data.model.** { *; }
+-keep class com.aura.music.data.local.entity.** { *; }
+-keepattributes *Annotation*,InnerClasses,Signature
+-dontwarn androidx.security.crypto.**
