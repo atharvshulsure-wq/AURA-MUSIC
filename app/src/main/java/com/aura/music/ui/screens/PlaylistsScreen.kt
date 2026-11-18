@@ -62,7 +62,7 @@ fun PlaylistsScreen(
     val context = LocalContext.current
     var newPlaylistName by remember { mutableStateOf("") }
     var newPlaylistDesc by remember { mutableStateOf("") }
-    var showSpotifyImportPanel by remember { mutableStateOf(false) }
+    var showSpotifyImportPanel by remember { mutableStateOf(true) }
     var spotifyClientId by remember { mutableStateOf(savedSpotifyClientId.orEmpty()) }
     var spotifyUrlOrId by remember { mutableStateOf("") }
     var fallbackPlaylistTitle by remember { mutableStateOf("") }
@@ -131,12 +131,12 @@ fun PlaylistsScreen(
                 LiquidGlassCard {
                     Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                         Text(
-                            text = "Spotify Playlist Metadata Import (OAuth PKCE + CSV/JSON Fallback)",
+                            text = "1-Tap Spotify Playlist Link Import",
                             style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold),
                             color = MaterialTheme.colorScheme.secondary
                         )
                         Text(
-                            text = "Zero client secrets are embedded in the APK. Connect via your own Spotify Developer Client ID (PKCE) or paste CSV/JSON playlist rows below.",
+                            text = "Paste any public Spotify playlist link below (or Share -> AURA directly from Spotify) and tap the download button.",
                             style = MaterialTheme.typography.bodySmall
                         )
                         OutlinedTextField(

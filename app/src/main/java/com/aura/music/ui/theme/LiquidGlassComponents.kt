@@ -57,7 +57,9 @@ import androidx.compose.ui.unit.sp
 import com.aura.music.data.local.entity.LocalTrackEntity
 import com.aura.music.data.model.ArtworkBackgroundEffect
 import com.aura.music.data.model.AuraPresetThemes
+import androidx.compose.ui.draw.shadow
 import com.aura.music.data.model.AuraThemeConfig
+import com.aura.music.data.model.UiDesignStyle
 
 val LocalAuraThemeConfig = staticCompositionLocalOf { AuraPresetThemes.MIDNIGHT_OBSIDIAN }
 
@@ -79,8 +81,8 @@ fun AuraLiquidGlassTheme(
             tertiary = accent,
             background = bg,
             surface = surface,
-            onBackground = Color(0xFFF3F6FF),
-            onSurface = Color(0xFFE5ECFF)
+            onBackground = Color(0xFFFFFFFF),
+            onSurface = Color(0xFFF8FAFC)
         )
     } else {
         lightColorScheme(
@@ -89,8 +91,8 @@ fun AuraLiquidGlassTheme(
             tertiary = accent,
             background = bg,
             surface = surface,
-            onBackground = Color(0xFF0E1726),
-            onSurface = Color(0xFF1A253A)
+            onBackground = Color(0xFF090D16),
+            onSurface = Color(0xFF0F172A)
         )
     }
 
@@ -186,32 +188,116 @@ fun LiquidGlassCard(
 ) {
     val cfg = LocalAuraThemeConfig.current
     val baseSurface = Color(cfg.surfaceHex)
+    val bgColor = Color(cfg.backgroundHex)
     val primary = Color(cfg.primaryHex)
     val secondary = Color(cfg.secondaryHex)
-    val cardAlpha = cfg.cardOpacity.coerceIn(0.08f, 0.75f)
-    val borderAlpha = (cfg.glassTransparency + 0.14f).coerceIn(0.15f, 0.65f)
+    val contrastTextBorder = if (cfg.isDark) Color.White else Color(0xFF0F172A)
 
-    val shape = RoundedCornerShape(cornerRadius)
-    val cardBrush = Brush.linearGradient(
-        colors = listOf(
-            baseSurface.copy(alpha = (cardAlpha + 0.12f).coerceAtMost(0.88f)),
-            baseSurface.copy(alpha = cardAlpha),
-            primary.copy(alpha = cardAlpha * 0.25f)
+    val effectiveRadius = when (cfg.uiStyle) {
+        UiDesignStyle.NEO_BRUTALISM -> 6.dp
+        UiDesignStyle.CLAYMORPHISM -> 28.dp
+        UiDesignStyle.BENTO_GRID -> 18.dp
+        UiDesignStyle.MINIMALIST_FLAT -> 14.dp
+        else -> cornerRadius
+    }
+    val shape = RoundedCornerShape(effectiveRadius)
+
+    val cardBrush = when (cfg.uiStyle) {
+        UiDesignStyle.GLASSMORPHISM -> {
+            // Higher minimum alpha (0.42f+) so text stays crisp even on tilted screens
+            val alpha = cfg.cardOpacity.coerceIn(0.42f, 0.88f)
+            Brush.linearGradient(
+                listOf(
+                    baseSurface.copy(alpha = (alpha + 0.16f).coerceAtMost(0.92f)),
+                    baseSurface.copy(alpha = alpha),
+                    primary.copy(alpha = 0.14f)
+                )
+            )
+        }
+        UiDesignStyle.NEUMORPHISM -> Brush.linearGradient(
+            listOf(baseSurface, bgColor.copy(alpha = 0.95f))
         )
-    )
-    val rimBrush = Brush.linearGradient(
-        colors = listOf(
-            Color.White.copy(alpha = borderAlpha),
-            secondary.copy(alpha = borderAlpha * 0.65f),
-            Color.White.copy(alpha = borderAlpha * 0.20f)
+        UiDesignStyle.CLAYMORPHISM -> Brush.verticalGradient(
+            listOf(
+                baseSurface.copy(alpha = 0.96f),
+                primary.copy(alpha = 0.22f)
+            )
         )
-    )
+        UiDesignStyle.BENTO_GRID -> Brush.linearGradient(
+            listOf(baseSurface.copy(alpha = 0.96f), baseSurface.copy(alpha = 0.92f))
+        )
+        UiDesignStyle.NEO_BRUTALISM -> Brush.linearGradient(
+            listOf(baseSurface, baseSurface)
+        )
+        UiDesignStyle.AURORA_UI -> Brush.linearGradient(
+            listOf(
+                baseSurface.copy(alpha = 0.88f),
+                primary.copy(alpha = 0.32f),
+                secondary.copy(alpha = 0.24f)
+            )
+        )
+        UiDesignStyle.MINIMALIST_FLAT -> Brush.linearGradient(
+            listOf(baseSurface, baseSurface)
+        )
+        UiDesignStyle.SKEUOMORPHISM -> Brush.verticalGradient(
+            listOf(
+                baseSurface.copy(alpha = 1.0f),
+                bgColor.copy(alpha = 0.98f)
+            )
+        )
+    }
+
+    val borderWidth = when (cfg.uiStyle) {
+        UiDesignStyle.NEO_BRUTALISM -> 2.5.dp
+        UiDesignStyle.CLAYMORPHISM -> 2.dp
+        UiDesignStyle.BENTO_GRID -> 1.5.dp
+        UiDesignStyle.MINIMALIST_FLAT -> 0.8.dp
+        else -> 1.dp
+    }
+
+    val rimBrush = when (cfg.uiStyle) {
+        UiDesignStyle.NEO_BRUTALISM -> Brush.linearGradient(listOf(contrastTextBorder, contrastTextBorder))
+        UiDesignStyle.CLAYMORPHISM -> Brush.verticalGradient(
+            listOf(Color.White.copy(alpha = 0.45f), primary.copy(alpha = 0.55f))
+        )
+        UiDesignStyle.NEUMORPHISM -> Brush.linearGradient(
+            listOf(Color.White.copy(alpha = 0.28f), Color.Black.copy(alpha = 0.45f))
+        )
+        UiDesignStyle.SKEUOMORPHISM -> Brush.verticalGradient(
+            listOf(Color.White.copy(alpha = 0.40f), Color.Black.copy(alpha = 0.65f))
+        )
+        UiDesignStyle.BENTO_GRID -> Brush.linearGradient(
+            listOf(primary.copy(alpha = 0.45f), secondary.copy(alpha = 0.35f))
+        )
+        UiDesignStyle.MINIMALIST_FLAT -> Brush.linearGradient(
+            listOf(contrastTextBorder.copy(alpha = 0.16f), contrastTextBorder.copy(alpha = 0.16f))
+        )
+        else -> {
+            val borderAlpha = (cfg.glassTransparency + 0.18f).coerceIn(0.22f, 0.70f)
+            Brush.linearGradient(
+                listOf(
+                    Color.White.copy(alpha = borderAlpha),
+                    secondary.copy(alpha = borderAlpha * 0.65f),
+                    Color.White.copy(alpha = borderAlpha * 0.25f)
+                )
+            )
+        }
+    }
+
+    val elevationMod = when (cfg.uiStyle) {
+        UiDesignStyle.NEUMORPHISM, UiDesignStyle.CLAYMORPHISM, UiDesignStyle.SKEUOMORPHISM ->
+            Modifier.shadow(elevation = 8.dp, shape = shape, clip = false)
+        UiDesignStyle.NEO_BRUTALISM ->
+            Modifier.shadow(elevation = 4.dp, shape = shape, clip = false)
+        else -> Modifier
+    }
 
     Box(
         modifier = modifier
+            .then(elevationMod)
             .clip(shape)
             .background(brush = cardBrush, shape = shape)
-            .border(width = 1.dp, brush = rimBrush, shape = shape)
+            .border(width = borderWidth, brush = rimBrush, shape = shape)
             .then(if (onClick != null) Modifier.clickable { onClick() } else Modifier)
             .padding(16.dp),
         content = content

@@ -399,11 +399,7 @@ private fun PendingIdentificationEditorCard(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.SpaceBetween
             ) {
-                OutlinedButton(onClick = { onEnrich(pending) }) {
-                    Icon(Icons.Rounded.AutoFixHigh, contentDescription = null)
-                    Spacer(modifier = Modifier.width(6.dp))
-                    Text("Lookup Catalog")
-                }
+
                 Button(onClick = { onConfirm(pending, title, artist, album, pending.artworkUri) }) {
                     Icon(Icons.Rounded.CheckCircle, contentDescription = null)
                     Spacer(modifier = Modifier.width(6.dp))

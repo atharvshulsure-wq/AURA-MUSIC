@@ -98,13 +98,75 @@ class AuraRepository(
         }
 
         dao.upsertTracks(mergedTracks)
-        dao.upsertPendingTracks(scanResult.pendingTracks)
         dao.upsertVideos(scanResult.separatedVideos)
+
+        // Automatically identify & sort pending tracks online without manual user clicks
+        val remainingPending = mutableListOf<PendingTrackEntity>()
+        val autoPromotedTracks = mutableListOf<LocalTrackEntity>()
+
+        for (pending in scanResult.pendingTracks) {
+            val query = listOfNotNull(pending.detectedTitle, pending.detectedArtist)
+                .joinToString(" ")
+                .ifBlank { pending.filename }
+            val enriched = enricher.lookupTrackMetadata(query)
+            if (enriched != null) {
+                val promoted = LocalTrackEntity(
+                    contentUri = pending.contentUri,
+                    displayName = pending.filename,
+                    relativePath = pending.currentFolder,
+                    title = enriched.title,
+                    artist = enriched.artist,
+                    album = enriched.artist,
+                    genre = enriched.genre,
+                    durationMs = pending.durationMs,
+                    fileSize = pending.fileSize,
+                    formatLabel = pending.formatLabel,
+                    artworkUri = enriched.artworkUrl ?: pending.artworkUri,
+                    fingerprintKey = LocalMediaScanner.buildFingerprintKey(
+                        enriched.title, enriched.artist, pending.durationMs, pending.fileSize
+                    )
+                )
+                val insertedId = dao.upsertTrack(promoted)
+                autoPromotedTracks.add(promoted.copy(id = insertedId))
+                dao.deletePendingById(pending.id)
+            } else {
+                remainingPending.add(pending)
+            }
+        }
+
+        dao.upsertPendingTracks(remainingPending)
+
+        // Automatically physically organize if SAF root is configured
+        val safUriStr = settings.safRootTreeUri
+        if (!safUriStr.isNullOrBlank() && settings.autoPhysicalOrganize) {
+            val safUri = Uri.parse(safUriStr)
+            organizer.ensureAuraDirectoryStructure(safUri)
+            for (track in autoPromotedTracks) {
+                val outcome = organizer.organizeVerifiedTrack(
+                    track = track,
+                    safRootTreeUri = safUri,
+                    deleteOriginalAfterVerify = settings.deleteOriginalsAfterVerify
+                )
+                if (outcome.success) {
+                    dao.updateTrack(
+                        track.copy(
+                            contentUri = outcome.destinationUri ?: track.contentUri,
+                            isPhysicallyOrganized = true,
+                            organizedPath = outcome.destinationRelativePath
+                        )
+                    )
+                    outcome.auditLog?.let { dao.insertOrganizationLog(it) }
+                }
+            }
+        }
 
         // Re-link any Spotify or Discovery items that now match local tracks
         relinkPlaylistsAndRecommendationsWithLocalLibrary()
 
-        scanResult
+        scanResult.copy(
+            verifiedTracks = mergedTracks + autoPromotedTracks,
+            pendingTracks = remainingPending
+        )
     }
 
     /**
@@ -429,6 +491,15 @@ class AuraRepository(
         } else if (trackId != null && eventType == "SKIP") {
             dao.incrementSkipCount(trackId)
         }
+    }
+
+    suspend fun fetchAndCacheLyrics(track: LocalTrackEntity): String? = withContext(Dispatchers.IO) {
+        if (!track.lyrics.isNullOrBlank()) return@withContext track.lyrics
+        val fetched = enricher.fetchPublicLyrics(track.title, track.artist)
+        if (!fetched.isNullOrBlank()) {
+            dao.updateTrack(track.copy(lyrics = fetched))
+        }
+        fetched
     }
 
     suspend fun exportBackupJson(): String = withContext(Dispatchers.IO) {

@@ -55,11 +55,7 @@ class LocalMediaScanner(private val context: Context) {
             ) {
                 missing.add("Missing Artist")
             }
-            if (cleanAlbum.isEmpty() || cleanAlbum.equals("<unknown>", ignoreCase = true) ||
-                cleanAlbum.equals("Unknown Album", ignoreCase = true)
-            ) {
-                missing.add("Missing Album")
-            }
+
             if (GENERIC_FILENAME_PATTERNS.any { it.containsMatchIn(filename) } && missing.isEmpty()) {
                 missing.add("Needs Review (Raw Download Name)")
             }

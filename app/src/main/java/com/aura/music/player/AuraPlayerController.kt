@@ -33,7 +33,6 @@ data class PlaybackUiState(
     val repeatMode: Int = Player.REPEAT_MODE_OFF,
     val playbackSpeed: Float = 1.0f,
     val sleepTimerRemainingMinutes: Int? = null,
-    val visualizerMagnitudes: List<Float> = List(24) { 0.15f }
 )
 
 /**
@@ -108,28 +107,19 @@ class AuraPlayerController(
     private fun startPositionTicker() {
         progressJob?.cancel()
         progressJob = scope.launch(Dispatchers.Main) {
-            var tick = 0
             while (true) {
                 val controller = mediaController
                 if (controller != null && controller.isPlaying) {
                     val pos = controller.currentPosition.coerceAtLeast(0L)
                     val dur = controller.duration.takeIf { it > 0 } ?: _state.value.currentTrack?.durationMs ?: 0L
-                    // Generate harmonic audio-reactive spectrum bars modulated by track tempo/position
-                    val bars = List(24) { idx ->
-                        val phase = (pos / 120.0) + (idx * 0.45) + (tick * 0.2)
-                        val wave = (kotlin.math.sin(phase) * 0.35 + kotlin.math.cos(phase * 0.7) * 0.25 + 0.45)
-                        wave.toFloat().coerceIn(0.12f, 0.98f)
-                    }
                     _state.update {
                         it.copy(
                             currentPositionMs = pos,
-                            durationMs = dur,
-                            visualizerMagnitudes = bars
+                            durationMs = dur
                         )
                     }
-                    tick++
                 }
-                delay(120L)
+                delay(350L)
             }
         }
     }

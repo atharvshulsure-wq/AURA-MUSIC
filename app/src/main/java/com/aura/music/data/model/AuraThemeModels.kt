@@ -3,6 +3,18 @@ package com.aura.music.data.model
 import kotlinx.serialization.Serializable
 
 @Serializable
+enum class UiDesignStyle(val label: String, val tagline: String) {
+    GLASSMORPHISM("Glassmorphism", "Frosted translucent glass with high-contrast text"),
+    NEUMORPHISM("Neumorphism", "Soft extruded tactile surfaces"),
+    CLAYMORPHISM("Claymorphism", "Puffy 3D rounded clay panels"),
+    BENTO_GRID("Bento Grid UI", "Crisp modular high-contrast tiles"),
+    NEO_BRUTALISM("Neo-Brutalism", "Bold outlines & hard offset shadows"),
+    AURORA_UI("Aurora UI", "Vibrant multi-tone glowing gradients"),
+    MINIMALIST_FLAT("Minimalist Flat", "Clean solid surfaces & sharp type"),
+    SKEUOMORPHISM("Skeuomorphism", "Tactile beveled hardware feel")
+}
+
+@Serializable
 enum class NavigationAppearance(val label: String) {
     FLOATING_PILL("Floating Glass Pill"),
     FULL_FROSTED_BAR("Full Frosted Dock"),
@@ -32,7 +44,8 @@ data class AuraThemeConfig(
     val cardOpacity: Float = 0.16f,          // 0.08f .. 0.55f
     val ambientLightingStrength: Float = 0.65f,
     val artworkEffect: ArtworkBackgroundEffect = ArtworkBackgroundEffect.AMBIENT_MESH,
-    val navAppearance: NavigationAppearance = NavigationAppearance.FLOATING_PILL
+    val navAppearance: NavigationAppearance = NavigationAppearance.FLOATING_PILL,
+    val uiStyle: UiDesignStyle = UiDesignStyle.GLASSMORPHISM
 )
 
 object AuraPresetThemes {

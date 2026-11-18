@@ -3,6 +3,7 @@ package com.aura.music.ui.screens
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -39,7 +40,9 @@ import androidx.compose.material3.Slider
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -49,12 +52,30 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.media3.common.Player
 import com.aura.music.data.local.entity.LocalTrackEntity
 import com.aura.music.player.PlaybackUiState
-import com.aura.music.ui.theme.AuraAudioVisualizer
 import com.aura.music.ui.theme.LiquidGlassCard
 import com.aura.music.ui.theme.SectionHeader
+
+data class SyncedLyricLine(
+    val timestampMs: Long,
+    val text: String
+)
+
+fun parseLrcLyrics(raw: String): List<SyncedLyricLine> {
+    val lineRegex = Regex("^\\[(\\d{2}):(\\d{2})\\.(\\d{2,3})\\]\\s*(.*)$")
+    return raw.lines().mapNotNull { line ->
+        val m = lineRegex.find(line.trim()) ?: return@mapNotNull null
+        val mins = m.groupValues[1].toLongOrNull() ?: 0L
+        val secs = m.groupValues[2].toLongOrNull() ?: 0L
+        val fracStr = m.groupValues[3]
+        val millis = if (fracStr.length == 2) (fracStr.toLongOrNull() ?: 0L) * 10L else (fracStr.toLongOrNull() ?: 0L)
+        val text = m.groupValues[4].trim()
+        if (text.isEmpty()) null else SyncedLyricLine((mins * 60_000L) + (secs * 1000L) + millis, text)
+    }
+}
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
@@ -68,14 +89,32 @@ fun NowPlayingScreen(
     onCycleRepeat: () -> Unit,
     onSetSpeed: (Float) -> Unit,
     onSetSleepTimer: (Int?) -> Unit,
+    activeLyrics: String? = null,
+    onFetchLyrics: (LocalTrackEntity) -> Unit = {},
     onSelectQueueItem: (List<LocalTrackEntity>, Int) -> Unit
 ) {
     val track = playbackState.currentTrack
     val artScale by animateFloatAsState(
-        targetValue = if (playbackState.isPlaying) 1.0f else 0.92f,
-        animationSpec = tween(durationMillis = 450),
+        targetValue = if (playbackState.isPlaying) 1.0f else 0.94f,
+        animationSpec = tween(durationMillis = 350),
         label = "artwork_breathing"
     )
+
+    // Auto-fetch lyrics when track changes if not cached yet
+    LaunchedEffect(track?.id) {
+        if (track != null && track.lyrics.isNullOrBlank()) {
+            onFetchLyrics(track)
+        }
+    }
+
+    val rawLyrics = track?.lyrics ?: activeLyrics
+    val parsedSyncedLines = remember(rawLyrics) {
+        if (rawLyrics != null && rawLyrics.contains("[")) parseLrcLyrics(rawLyrics) else emptyList()
+    }
+    val activeLineIndex = remember(parsedSyncedLines, playbackState.currentPositionMs) {
+        if (parsedSyncedLines.isEmpty()) -1
+        else parsedSyncedLines.indexOfLast { it.timestampMs <= playbackState.currentPositionMs }
+    }
 
     LazyColumn(
         modifier = Modifier.fillMaxSize(),
@@ -95,10 +134,9 @@ fun NowPlayingScreen(
                     )
                     Spacer(modifier = Modifier.height(14.dp))
 
-                    // Animated Artwork Container
                     Box(
                         modifier = Modifier
-                            .size(230.dp)
+                            .size(210.dp)
                             .scale(artScale)
                             .clip(RoundedCornerShape(28.dp))
                             .background(
@@ -116,11 +154,11 @@ fun NowPlayingScreen(
                             imageVector = Icons.Rounded.Album,
                             contentDescription = "Album Artwork",
                             tint = Color.White,
-                            modifier = Modifier.size(110.dp)
+                            modifier = Modifier.size(96.dp)
                         )
                     }
 
-                    Spacer(modifier = Modifier.height(16.dp))
+                    Spacer(modifier = Modifier.height(14.dp))
                     Text(
                         text = playbackState.previewTitle ?: track?.title ?: "Select a Track from Your Library",
                         style = MaterialTheme.typography.headlineSmall.copy(fontWeight = FontWeight.Bold),
@@ -129,15 +167,12 @@ fun NowPlayingScreen(
                         color = MaterialTheme.colorScheme.onSurface
                     )
                     Text(
-                        text = if (playbackState.isPreviewPlaying) "Authorized Preview Stream" else "${track?.artist ?: "AURA"} • ${track?.album ?: "Personal Ecosystem"}",
+                        text = if (playbackState.isPreviewPlaying) "Authorized Preview Stream" else (track?.artist ?: "AURA"),
                         style = MaterialTheme.typography.bodyMedium,
                         color = MaterialTheme.colorScheme.primary
                     )
 
-                    Spacer(modifier = Modifier.height(14.dp))
-                    AuraAudioVisualizer(magnitudes = playbackState.visualizerMagnitudes)
-
-                    Spacer(modifier = Modifier.height(8.dp))
+                    Spacer(modifier = Modifier.height(10.dp))
                     val duration = playbackState.durationMs.coerceAtLeast(1L)
                     Slider(
                         value = (playbackState.currentPositionMs.toFloat() / duration.toFloat()).coerceIn(0f, 1f),
@@ -150,18 +185,11 @@ fun NowPlayingScreen(
                         modifier = Modifier.fillMaxWidth(),
                         horizontalArrangement = Arrangement.SpaceBetween
                     ) {
-                        Text(
-                            text = formatMillis(playbackState.currentPositionMs),
-                            style = MaterialTheme.typography.labelSmall
-                        )
-                        Text(
-                            text = formatMillis(playbackState.durationMs),
-                            style = MaterialTheme.typography.labelSmall
-                        )
+                        Text(text = formatMillis(playbackState.currentPositionMs), style = MaterialTheme.typography.labelSmall)
+                        Text(text = formatMillis(playbackState.durationMs), style = MaterialTheme.typography.labelSmall)
                     }
 
-                    Spacer(modifier = Modifier.height(10.dp))
-                    // Transport Controls
+                    Spacer(modifier = Modifier.height(8.dp))
                     Row(
                         modifier = Modifier.fillMaxWidth(),
                         horizontalArrangement = Arrangement.SpaceEvenly,
@@ -175,32 +203,24 @@ fun NowPlayingScreen(
                             )
                         }
                         IconButton(onClick = onPrevious) {
-                            Icon(
-                                imageVector = Icons.Rounded.SkipPrevious,
-                                contentDescription = "Previous",
-                                modifier = Modifier.size(34.dp)
-                            )
+                            Icon(Icons.Rounded.SkipPrevious, contentDescription = "Previous", modifier = Modifier.size(34.dp))
                         }
                         Surface(
                             shape = CircleShape,
                             color = MaterialTheme.colorScheme.primary,
-                            modifier = Modifier.size(64.dp)
+                            modifier = Modifier.size(62.dp)
                         ) {
                             IconButton(onClick = onTogglePlay) {
                                 Icon(
                                     imageVector = if (playbackState.isPlaying) Icons.Rounded.Pause else Icons.Rounded.PlayArrow,
                                     contentDescription = "Play/Pause",
                                     tint = Color.White,
-                                    modifier = Modifier.size(34.dp)
+                                    modifier = Modifier.size(32.dp)
                                 )
                             }
                         }
                         IconButton(onClick = onNext) {
-                            Icon(
-                                imageVector = Icons.Rounded.SkipNext,
-                                contentDescription = "Next",
-                                modifier = Modifier.size(34.dp)
-                            )
+                            Icon(Icons.Rounded.SkipNext, contentDescription = "Next", modifier = Modifier.size(34.dp))
                         }
                         IconButton(onClick = onCycleRepeat) {
                             Icon(
@@ -211,8 +231,7 @@ fun NowPlayingScreen(
                         }
                     }
 
-                    Spacer(modifier = Modifier.height(12.dp))
-                    // Speed & Sleep Timer Chips
+                    Spacer(modifier = Modifier.height(10.dp))
                     FlowRow(
                         horizontalArrangement = Arrangement.spacedBy(8.dp),
                         verticalArrangement = Arrangement.spacedBy(6.dp)
@@ -236,6 +255,64 @@ fun NowPlayingScreen(
                                 onClick = { onSetSleepTimer(null) },
                                 label = { Text("Cancel Timer (${playbackState.sleepTimerRemainingMinutes}m)") }
                             )
+                        }
+                    }
+                }
+            }
+        }
+
+        // Synced Lyrics Panel (LRCLIB)
+        if (track != null) {
+            item {
+                LiquidGlassCard {
+                    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Text(
+                                text = if (parsedSyncedLines.isNotEmpty()) "Synced Lyrics (Tap any line to seek)" else "Lyrics",
+                                style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold)
+                            )
+                            AssistChip(
+                                onClick = { onFetchLyrics(track) },
+                                label = { Text("Refresh Lyrics") }
+                            )
+                        }
+                        when {
+                            parsedSyncedLines.isNotEmpty() -> {
+                                parsedSyncedLines.forEachIndexed { idx, line ->
+                                    val isCurrent = idx == activeLineIndex
+                                    Text(
+                                        text = line.text,
+                                        style = MaterialTheme.typography.bodyMedium.copy(
+                                            fontWeight = if (isCurrent) FontWeight.ExtraBold else FontWeight.Normal,
+                                            fontSize = if (isCurrent) 17.sp else 14.sp
+                                        ),
+                                        color = if (isCurrent) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface.copy(alpha = 0.55f),
+                                        modifier = Modifier
+                                            .fillMaxWidth()
+                                            .clip(RoundedCornerShape(8.dp))
+                                            .clickable { onSeek(line.timestampMs) }
+                                            .padding(vertical = 4.dp, horizontal = 6.dp)
+                                    )
+                                }
+                            }
+                            !rawLyrics.isNullOrBlank() -> {
+                                Text(
+                                    text = rawLyrics,
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.85f)
+                                )
+                            }
+                            else -> {
+                                Text(
+                                    text = "Fetching synced lyrics...",
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.65f)
+                                )
+                            }
                         }
                     }
                 }
@@ -266,7 +343,7 @@ fun NowPlayingScreen(
                             color = if (item.id == track?.id) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface
                         )
                         Text(
-                            text = "${item.artist} • ${item.album}",
+                            text = item.artist,
                             style = MaterialTheme.typography.labelSmall,
                             color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.7f)
                         )

@@ -60,16 +60,7 @@ class PhysicalMusicOrganizer(private val context: Context) {
             val cleanExt = extension.lowercase().ifEmpty { "mp3" }
             val safeTitle = sanitizeSegment(title, "Untitled Track")
             val safeArtist = sanitizeSegment(artist ?: "", "Unknown Artist")
-            return if (safeArtist == "Unknown Artist") {
-                listOf("AURA", "Music", "Unknown Artist", "$safeTitle.$cleanExt")
-            } else {
-                val safeAlbum = if (isSingle || album.isNullOrBlank()) {
-                    "Singles"
-                } else {
-                    sanitizeSegment(album, "Singles")
-                }
-                listOf("AURA", "Music", safeArtist, safeAlbum, "$safeTitle.$cleanExt")
-            }
+            return listOf("AURA", "Music", safeArtist, "$safeTitle.$cleanExt")
         }
 
         fun buildPendingRelativePath(

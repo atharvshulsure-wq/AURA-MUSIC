@@ -47,7 +47,7 @@ class AuraDomainUnitTests {
             extension = "mp3"
         )
         assertEquals(
-            listOf("AURA", "Music", "The Weeknd", "After Hours", "Blinding Lights.mp3"),
+            listOf("AURA", "Music", "The Weeknd", "Blinding Lights.mp3"),
             albumPath
         )
 

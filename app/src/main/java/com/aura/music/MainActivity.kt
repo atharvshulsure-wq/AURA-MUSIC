@@ -1,6 +1,4 @@
-﻿package com.aura.music
-
-import kotlinx.coroutines.launch
+package com.aura.music
 
 import android.Manifest
 import android.content.Intent
@@ -62,6 +60,7 @@ import com.aura.music.ui.theme.AuraAmbientGlassBackground
 import com.aura.music.ui.theme.AuraLiquidGlassTheme
 import com.aura.music.ui.theme.PersistentLiquidMiniPlayer
 import com.aura.music.ui.viewmodel.AuraMainViewModel
+import kotlinx.coroutines.launch
 
 enum class AuraDestination(val title: String) {
     HOME("Home"),
@@ -111,7 +110,11 @@ class MainActivity : ComponentActivity() {
         if (incoming.action == Intent.ACTION_SEND && incoming.type == "text/plain") {
             val sharedText = incoming.getStringExtra(Intent.EXTRA_TEXT)
             if (!sharedText.isNullOrBlank()) {
-                viewModel.handleIncomingSharedReel(sharedText)
+                if (sharedText.contains("open.spotify.com/playlist/")) {
+                    viewModel.importSpotifyByUrlOrId(sharedText)
+                } else {
+                    viewModel.handleIncomingSharedReel(sharedText)
+                }
             }
         }
         // 2. Handle Official Spotify OAuth PKCE Redirect (`aura://spotify-callback?code=...`)
@@ -144,6 +147,7 @@ fun AuraRootApp(
     val playbackState by viewModel.playbackState.collectAsState()
     val statusBanner by viewModel.statusBanner.collectAsState()
     val sharedReelUrl by viewModel.sharedReelUrl.collectAsState()
+    val activeLyrics by viewModel.activeLyrics.collectAsState()
 
     var currentDestination by remember { mutableStateOf(AuraDestination.HOME) }
     var libraryInitialTab by remember { mutableStateOf("Songs") }
@@ -193,7 +197,7 @@ fun AuraRootApp(
         var manualArtist by remember { mutableStateOf("") }
         AlertDialog(
             onDismissRequest = { viewModel.dismissSharedReelDialog() },
-            title = { Text("Share to AURA â€¢ Identify Reel Audio") },
+            title = { Text("Share to AURA • Identify Reel Audio") },
             text = {
                 Column {
                     Text(
@@ -431,6 +435,8 @@ fun AuraRootApp(
                         onCycleRepeat = { viewModel.playerController.cycleRepeatMode() },
                         onSetSpeed = { spd -> viewModel.playerController.setPlaybackSpeed(spd) },
                         onSetSleepTimer = { mins -> viewModel.playerController.setSleepTimer(mins) },
+                        activeLyrics = activeLyrics,
+                        onFetchLyrics = { track -> viewModel.loadLyricsForTrack(track) },
                         onSelectQueueItem = { q, idx -> viewModel.playerController.playTrackList(q, idx) }
                     )
 

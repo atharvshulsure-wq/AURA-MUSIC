@@ -51,6 +51,7 @@ import com.aura.music.data.model.ArtworkBackgroundEffect
 import com.aura.music.data.model.AuraPresetThemes
 import com.aura.music.data.model.AuraThemeConfig
 import com.aura.music.data.model.NavigationAppearance
+import com.aura.music.data.model.UiDesignStyle
 import com.aura.music.ui.theme.LiquidGlassCard
 import com.aura.music.ui.theme.SectionHeader
 
@@ -256,6 +257,36 @@ fun AuraStudioScreen(
                     ) {
                         Button(onClick = { onApplyTheme(draftTheme) }) {
                             Text("Apply Previewed Theme Now")
+                        }
+                    }
+                }
+            }
+        }
+
+        // 1b. UI Design Style Selector (Mood-by-Mood Architecture)
+        item {
+            SectionHeader(
+                title = "UI Design Style (8 Moods)",
+                subtitle = "Switch between Glassmorphism, Neumorphism, Claymorphism, Bento Grid, Neo-Brutalism & more"
+            )
+            LazyRow(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                items(UiDesignStyle.entries) { style ->
+                    val isSelected = draftTheme.uiStyle == style
+                    LiquidGlassCard(
+                        modifier = Modifier.width(185.dp),
+                        onClick = { draftTheme = draftTheme.copy(uiStyle = style) }
+                    ) {
+                        Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                            Text(
+                                text = if (isSelected) "${style.label} ✓" else style.label,
+                                style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold),
+                                color = if (isSelected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface
+                            )
+                            Text(
+                                text = style.tagline,
+                                style = MaterialTheme.typography.labelSmall,
+                                color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.78f)
+                            )
                         }
                     }
                 }

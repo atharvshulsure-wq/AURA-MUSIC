@@ -41,6 +41,7 @@ data class LocalTrackEntity(
     val dateAddedTimestamp: Long = System.currentTimeMillis(),
     val isPhysicallyOrganized: Boolean = false,
     val organizedPath: String? = null,
+    val lyrics: String? = null,
     val fingerprintKey: String = ""
 )
 

@@ -97,6 +97,21 @@ class AuraMainViewModel(application: Application) : AndroidViewModel(application
         }
     }
 
+    private val _activeLyrics = MutableStateFlow<String?>(null)
+    val activeLyrics: StateFlow<String?> = _activeLyrics.asStateFlow()
+
+    fun loadLyricsForTrack(track: LocalTrackEntity) {
+        viewModelScope.launch {
+            _activeLyrics.value = "Fetching lyrics from LRCLIB..."
+            val res = repository.fetchAndCacheLyrics(track)
+            _activeLyrics.value = res ?: "No public lyrics found for '${track.title}'."
+        }
+    }
+
+    fun clearActiveLyrics() {
+        _activeLyrics.value = null
+    }
+
     fun postStatus(message: String?) {
         _statusBanner.value = message
     }
@@ -185,7 +200,7 @@ class AuraMainViewModel(application: Application) : AndroidViewModel(application
     fun importSpotifyByUrlOrId(playlistUrlOrId: String) {
         viewModelScope.launch {
             _statusBanner.value = "Fetching Spotify playlist metadata..."
-            val imported = spotifyManager.fetchSpotifyPlaylistById(playlistUrlOrId)
+            val imported = spotifyManager.fetchPublicPlaylistFromEmbed(playlistUrlOrId) ?: spotifyManager.fetchSpotifyPlaylistById(playlistUrlOrId)
             if (imported != null) {
                 repository.saveImportedPlaylist(imported)
                 _statusBanner.value = "Imported '${imported.name}' (${imported.tracks.size} tracks matched against local library)."

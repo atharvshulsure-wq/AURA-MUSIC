@@ -113,6 +113,68 @@ class SpotifyImportManager(
     }
 
     /**
+     * Fetches a public Spotify playlist directly from its share link (`open.spotify.com/playlist/...`)
+     * without requiring OAuth login or a Developer Client ID.
+     */
+    suspend fun fetchPublicPlaylistFromEmbed(playlistUrlOrId: String): ImportedSpotifyPlaylist? =
+        withContext(Dispatchers.IO) {
+            val cleanId = playlistUrlOrId
+                .substringAfterLast("/playlist/")
+                .substringBefore("?")
+                .trim()
+            if (cleanId.isEmpty()) return@withContext null
+
+            runCatching {
+                val embedUrl = URL("https://open.spotify.com/embed/playlist/$cleanId")
+                val conn = (embedUrl.openConnection() as HttpURLConnection).apply {
+                    requestMethod = "GET"
+                    connectTimeout = 7000
+                    readTimeout = 7000
+                    setRequestProperty("User-Agent", "Mozilla/5.0 (Linux; Android 14)")
+                }
+                if (conn.responseCode != 200) return@withContext null
+                val html = conn.inputStream.bufferedReader().use { it.readText() }
+
+                val scriptMatch = Regex("<script id=\"__NEXT_DATA__\"[^>]*>(.*?)</script>", RegexOption.DOT_MATCHES_ALL)
+                    .find(html)?.groupValues?.getOrNull(1) ?: return@withContext null
+
+                val root = json.parseToJsonElement(scriptMatch).jsonObject
+                val entity = root["props"]?.jsonObject
+                    ?.get("pageProps")?.jsonObject
+                    ?.get("state")?.jsonObject
+                    ?.get("data")?.jsonObject
+                    ?.get("entity")?.jsonObject ?: return@withContext null
+
+                val name = entity["name"]?.jsonPrimitive?.content ?: "Spotify Playlist"
+                val trackList = entity["trackList"]?.jsonArray.orEmpty()
+                val tracks = trackList.mapNotNull { el ->
+                    val obj = el.jsonObject
+                    val title = obj["title"]?.jsonPrimitive?.content ?: return@mapNotNull null
+                    val subtitle = obj["subtitle"]?.jsonPrimitive?.content ?: "Unknown Artist"
+                    val uriStr = obj["uri"]?.jsonPrimitive?.content
+                    val trackUrl = if (uriStr != null && uriStr.startsWith("spotify:track:")) {
+                        "https://open.spotify.com/track/${uriStr.removePrefix("spotify:track:")}"
+                    } else null
+                    ImportedSpotifyTrack(
+                        title = title,
+                        artist = subtitle,
+                        album = subtitle,
+                        spotifyUrl = trackUrl
+                    )
+                }
+
+                if (tracks.isEmpty()) return@withContext null
+                ImportedSpotifyPlaylist(
+                    name = name,
+                    description = "Imported via Spotify Link (${tracks.size} tracks)",
+                    spotifyPlaylistId = cleanId,
+                    externalUrl = "https://open.spotify.com/playlist/$cleanId",
+                    tracks = tracks
+                )
+            }.getOrNull()
+        }
+
+    /**
      * Fetches a Spotify playlist's metadata using the active OAuth access token.
      */
     suspend fun fetchSpotifyPlaylistById(playlistIdOrUrl: String): ImportedSpotifyPlaylist? =

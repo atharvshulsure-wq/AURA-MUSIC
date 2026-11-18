@@ -25,7 +25,7 @@ import com.aura.music.data.local.entity.VideoItemEntity
         ListeningEventEntity::class,
         OrganizationLogEntity::class
     ],
-    version = 1,
+    version = 2,
     exportSchema = false
 )
 abstract class AuraDatabase : RoomDatabase() {
